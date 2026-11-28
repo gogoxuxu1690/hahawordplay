@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { BookOpen, Sparkles, GraduationCap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -111,6 +112,14 @@ const Auth = () => {
                   className="rounded-xl"
                 />
               </div>
+
+              {isLogin && (
+                <div className="-mt-2 text-right">
+                  <Link to="/forgot-password" className="text-sm font-semibold text-primary hover:underline">
+                    Forgot password?
+                  </Link>
+                </div>
+              )}
 
               <Button type="submit" className="w-full rounded-xl h-12 text-base font-bold" disabled={submitting}>
                 {submitting ? (

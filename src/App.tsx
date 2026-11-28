@@ -6,6 +6,8 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { AppLayout } from "@/components/AppLayout";
 import Auth from "./pages/Auth";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 import ManageWords from "./pages/ManageWords";
 import ManageGrammar from "./pages/ManageGrammar";
 import GameCenter from "./pages/GameCenter";
@@ -43,6 +45,8 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 const AppRoutes = () => (
   <Routes>
     <Route path="/auth" element={<Auth />} />
+    <Route path="/forgot-password" element={<ForgotPassword />} />
+    <Route path="/reset-password" element={<ResetPassword />} />
     <Route path="/" element={<ProtectedRoute><ManageWords /></ProtectedRoute>} />
     <Route path="/grammar" element={<ProtectedRoute><ManageGrammar /></ProtectedRoute>} />
     <Route path="/games" element={<ProtectedRoute><GameCenter /></ProtectedRoute>} />
