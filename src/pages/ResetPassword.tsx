@@ -1,21 +1,79 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { GraduationCap, LockKeyhole, Sparkles } from 'lucide-react';
+import { GraduationCap, Loader2, LockKeyhole, Sparkles } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { isPasswordRecoveryEvent, matchesRecoverySession } from '@/lib/passwordRecovery';
+
+type RecoveryListener = (userId: string) => void;
+
+const recoveryListeners = new Set<RecoveryListener>();
+let recoveryUserId: string | null = null;
+
+supabase.auth.onAuthStateChange((event, session) => {
+  if (isPasswordRecoveryEvent(event, session)) {
+    if (!session) return;
+    const userId = session.user.id;
+    recoveryUserId = userId;
+    recoveryListeners.forEach((listener) => listener(userId));
+  } else if (event === 'SIGNED_OUT') {
+    recoveryUserId = null;
+  }
+});
+
+const hasRecoveryMarkerInUrl = () => {
+  const hashParams = new URLSearchParams(window.location.hash.slice(1));
+  const queryParams = new URLSearchParams(window.location.search);
+  return hashParams.get('type') === 'recovery' || queryParams.get('type') === 'recovery' || queryParams.has('code');
+};
 
 const ResetPassword = () => {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [completed, setCompleted] = useState(false);
+  const [isRecoveryLink, setIsRecoveryLink] = useState(false);
+  const [checkingRecovery, setCheckingRecovery] = useState(true);
+  const [recoveryMarkerPresent] = useState(hasRecoveryMarkerInUrl);
+  const recoveryUserIdRef = useRef(recoveryUserId);
   const navigate = useNavigate();
   const { toast } = useToast();
-  const isRecoveryLink = new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery';
+
+  useEffect(() => {
+    let active = true;
+
+    const onRecovery = (userId: string) => {
+      recoveryUserIdRef.current = userId;
+      if (active) {
+        setIsRecoveryLink(true);
+        setCheckingRecovery(false);
+      }
+    };
+
+    recoveryUserIdRef.current = recoveryUserId;
+    recoveryListeners.add(onRecovery);
+
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!active) return;
+      const sessionMatchesRecovery = matchesRecoverySession(recoveryUserIdRef.current, session);
+      setIsRecoveryLink(sessionMatchesRecovery);
+      setCheckingRecovery(false);
+    }).catch(() => {
+      if (active) {
+        setIsRecoveryLink(false);
+        setCheckingRecovery(false);
+      }
+    });
+
+    return () => {
+      active = false;
+      recoveryListeners.delete(onRecovery);
+    };
+  }, []);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -34,6 +92,8 @@ const ResetPassword = () => {
     }
 
     setCompleted(true);
+    recoveryUserId = null;
+    recoveryUserIdRef.current = null;
   };
 
   return (
@@ -62,6 +122,13 @@ const ResetPassword = () => {
               <Button type="button" className="w-full rounded-xl" onClick={() => navigate('/')}>
                 Continue to WordPlay
               </Button>
+            </div>
+          ) : checkingRecovery ? (
+            <div className="flex flex-col items-center gap-3 py-2 text-center">
+              <Loader2 className="h-6 w-6 animate-spin text-primary" />
+              <p className="text-sm text-muted-foreground">
+                {recoveryMarkerPresent ? 'Verifying your reset link…' : 'Checking your recovery session…'}
+              </p>
             </div>
           ) : !isRecoveryLink ? (
             <div className="text-center space-y-4">
